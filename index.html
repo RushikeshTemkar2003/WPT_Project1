@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkEase - Smart Parking Solution</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav>
+        <h1>🚗 ParkEase</h1>
+        <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="services.html">Services</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="user-login.html" class="btn-nav">User Login</a></li>
+            <li><a href="admin-login.html" class="btn-nav">Admin Login</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <div class="hero">
+            <h2>Welcome to ParkEase</h2>
+            <p>Smart Parking Management Solution for Modern Cities</p>
+            <div class="hero-buttons">
+                <a href="user-login.html" class="btn btn-white">Get Started</a>
+                <a href="services.html" class="btn btn-outline">Learn More</a>
+            </div>
+        </div>
+
+        <div class="stats-section">
+            <h2>Real-Time Statistics</h2>
+            <div class="grid">
+                <div class="stat-card card">
+                    <div class="stat-icon">🏢</div>
+                    <h3 id="totalLots">0</h3>
+                    <p>Total Parking Lots</p>
+                </div>
+                <div class="stat-card card">
+                    <div class="stat-icon">🅿️</div>
+                    <h3 id="totalSpots">0</h3>
+                    <p>Total Parking Spots</p>
+                </div>
+                <div class="stat-card card">
+                    <div class="stat-icon">🚗</div>
+                    <h3 id="occupiedSpots">0</h3>
+                    <p>Currently Occupied</p>
+                </div>
+                <div class="stat-card card">
+                    <div class="stat-icon">✅</div>
+                    <h3 id="availableSpots">0</h3>
+                    <p>Available Now</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="features-section">
+            <h2>Why Choose ParkEase?</h2>
+            <div class="grid">
+                <div class="feature-card card">
+                    <div class="feature-icon">🎯</div>
+                    <h3>Easy Booking</h3>
+                    <p>Find and book parking spots in seconds with our intuitive interface</p>
+                </div>
+                <div class="feature-card card">
+                    <div class="feature-icon">💳</div>
+                    <h3>Quick Payment</h3>
+                    <p>Secure and fast payment processing with multiple options</p>
+                </div>
+                <div class="feature-card card">
+                    <div class="feature-icon">📱</div>
+                    <h3>Real-time Updates</h3>
+                    <p>Live availability updates and instant notifications</p>
+                </div>
+                <div class="feature-card card">
+                    <div class="feature-icon">🔒</div>
+                    <h3>Safe & Secure</h3>
+                    <p>24/7 monitored parking facilities with CCTV surveillance</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="cta-section card">
+            <h2>Ready to Park Smarter?</h2>
+            <p>Join thousands of satisfied customers who trust ParkEase for their parking needs</p>
+            <a href="user-login.html" class="btn btn-primary">Start Parking Now</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2025 ParkEase. All rights reserved.</p>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        // Load statistics on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadHomeStats();
+        });
+    </script>
+</body>
+</html>

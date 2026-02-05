@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Dashboard - ParkEase</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav>
+        <h1>🚗 ParkEase</h1>
+        <ul>
+            <li><a href="user-dashboard.html" class="active">Dashboard</a></li>
+            <li><a href="user-book-parking.html">Book Parking</a></li>
+            <li><a href="user-vehicles.html">My Vehicles</a></li>
+            <li><a href="user-bookings.html">My Bookings</a></li>
+            <li><a href="#" onclick="logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <div class="hero" style="padding: 2rem;">
+            <h2>User Dashboard</h2>
+            <p id="welcomeMessage">Welcome back!</p>
+        </div>
+
+        <div class="grid">
+            <div class="stat-card card">
+                <div class="stat-icon">🚗</div>
+                <h3 id="userVehicles">0</h3>
+                <p>My Vehicles</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">⏰</div>
+                <h3 id="activeBookings">0</h3>
+                <p>Active Bookings</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">📋</div>
+                <h3 id="totalBookings">0</h3>
+                <p>Total Bookings</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">💰</div>
+                <h3 id="totalSpent">₹0</h3>
+                <p>Total Spent</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Quick Actions</h2>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <a href="user-book-parking.html" class="btn btn-primary">📍 Book Parking</a>
+                <a href="user-vehicles.html" class="btn btn-primary">🚗 My Vehicles</a>
+                <a href="user-bookings.html" class="btn btn-primary">🎫 My Bookings</a>
+                <a href="user-history.html" class="btn">📋 Booking History</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Current Active Bookings</h2>
+            <div id="activeBookingsTable">
+                <p style="text-align: center; color: #666; padding: 2rem;">No active bookings at the moment</p>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2025 ParkEase. All rights reserved.</p>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        //  user is logged in
+        if (!window.ParkEase.isLoggedIn()) {
+            window.location.href = 'user-login.html';
+        }
+
+        const currentUser = window.ParkEase.getCurrentUser();
+        
+        // Update  message
+        document.getElementById('welcomeMessage').textContent = `Welcome back, ${currentUser.name}!`;
+        
+        // Update statistics
+        document.getElementById('userVehicles').textContent = currentUser.vehicles.length;
+        document.getElementById('totalBookings').textContent = currentUser.totalBookings;
+        document.getElementById('totalSpent').textContent = `₹${currentUser.totalSpent}`;
+        
+        // Load active bookings
+        const bookings = window.ParkEase.getData('bookings');
+        const activeBookings = bookings.filter(b => b.userId === currentUser.id && b.status === 'Active');
+        document.getElementById('activeBookings').textContent = activeBookings.length;
+        
+        if (activeBookings.length > 0) {
+            const lots = window.ParkEase.getData('parkingLots');
+            const spots = window.ParkEase.getData('parkingSpots');
+            
+            let tableHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Booking ID</th>
+                            <th>Vehicle</th>
+                            <th>Parking Spot</th>
+                            <th>Entry Time</th>
+                            <th>Duration</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            activeBookings.forEach(booking => {
+                const lot = lots.find(l => l.id === booking.lotId);
+                const spot = spots.find(s => s.id === booking.spotId);
+                const entryTime = new Date(booking.entryTime);
+                const now = new Date();
+                const hours = Math.floor((now - entryTime) / (1000 * 60 * 60));
+                const minutes = Math.floor(((now - entryTime) % (1000 * 60 * 60)) / (1000 * 60));
+                
+                tableHTML += `
+                    <tr>
+                        <td>${booking.id}</td>
+                        <td>${booking.vehicle}</td>
+                        <td>${lot.name} - ${spot.spotNumber}</td>
+                        <td>${entryTime.toLocaleString()}</td>
+                        <td>${hours}h ${minutes}m</td>
+                        <td><span class="badge badge-warning">Active</span></td>
+                        <td><button class="btn btn-success" onclick="exitParking('${booking.id}')">Exit & Pay</button></td>
+                    </tr>
+                `;
+            });
+            
+            tableHTML += '</tbody></table>';
+            document.getElementById('activeBookingsTable').innerHTML = tableHTML;
+        }
+        
+        function exitParking(bookingId) {
+            if (confirm('Are you sure you want to exit and pay?')) {
+                const result = window.ParkEase.completeBooking(bookingId);
+                if (result.success) {
+                    alert(`Booking completed! Total amount: ₹${result.amount}\nThank you for using ParkEase!`);
+                    location.reload();
+                } else {
+                    alert(result.message);
+                }
+            }
+        }
+        
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                window.ParkEase.logout();
+            }
+        }
+    </script>
+</body>
+</html>

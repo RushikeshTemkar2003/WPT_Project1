@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Parking Spots - Admin</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav>
+        <h1>🚗 ParkEase Admin</h1>
+        <ul>
+            <li><a href="admin-dashboard.html">Dashboard</a></li>
+            <li><a href="admin-lots.html">Parking Lots</a></li>
+            <li><a href="admin-spots.html" class="active">Parking Spots</a></li>
+            <li><a href="admin-users.html">Users</a></li>
+            <li><a href="admin-bookings.html">Bookings</a></li>
+            <li><a href="#" onclick="logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1 style="text-align: center; margin-bottom: 2rem;">Manage Parking Spots</h1>
+
+        <div class="card">
+            <h2>Add New Parking Spot</h2>
+            <form id="addSpotForm">
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                    <div class="form-group">
+                        <label for="lotId">Select Parking Lot</label>
+                        <select id="lotId" required>
+                            <option value="">Select a lot</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="spotNumber">Spot Number</label>
+                        <input type="text" id="spotNumber" placeholder="e.g., A-101" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="floor">Floor</label>
+                        <input type="text" id="floor" placeholder="e.g., Ground Floor" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="type">Spot Type</label>
+                        <select id="type" required>
+                            <option value="Regular">Regular</option>
+                            <option value="Disabled">Disabled</option>
+                            <option value="Electric Vehicle">Electric Vehicle</option>
+                            <option value="Two Wheeler">Two Wheeler</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success">Add Parking Spot</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>All Parking Spots</h2>
+                <select id="filterLot" onchange="loadParkingSpots()" style="padding: 0.5rem; border-radius: 5px; border: 2px solid #e9ecef;">
+                    <option value="">All Lots</option>
+                </select>
+            </div>
+            <div id="parkingSpotsList"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2025 ParkEase. All rights reserved.</p>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        if (!window.ParkEase.isAdminLoggedIn()) {
+            window.location.href = 'admin-login.html';
+        }
+
+        function loadLots() {
+            const lots = window.ParkEase.getData('parkingLots');
+            const lotSelect = document.getElementById('lotId');
+            const filterSelect = document.getElementById('filterLot');
+
+            const lotOptions = lots.map(lot => `<option value="${lot.id}">${lot.name}</option>`).join('');
+            lotSelect.innerHTML = '<option value="">Select a lot</option>' + lotOptions;
+            filterSelect.innerHTML = '<option value="">All Lots</option>' + lotOptions;
+        }
+
+        function loadParkingSpots() {
+            const spots = window.ParkEase.getData('parkingSpots');
+            const lots = window.ParkEase.getData('parkingLots');
+            const container = document.getElementById('parkingSpotsList');
+            const filterLotId = document.getElementById('filterLot').value;
+
+            let filteredSpots = spots;
+            if (filterLotId) {
+                filteredSpots = spots.filter(s => s.lotId === filterLotId);
+            }
+
+            if (filteredSpots.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">No parking spots found.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Spot ID</th>
+                            <th>Parking Lot</th>
+                            <th>Spot Number</th>
+                            <th>Floor</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Current Vehicle</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filteredSpots.map(spot => {
+                            const lot = lots.find(l => l.id === spot.lotId);
+                            const statusClass = spot.status === 'Available' ? 'badge-success' : 'badge-danger';
+
+                            return `
+                                <tr>
+                                    <td><strong>${spot.id}</strong></td>
+                                    <td>${lot ? lot.name : 'Unknown'}</td>
+                                    <td>${spot.spotNumber}</td>
+                                    <td>${spot.floor}</td>
+                                    <td><span class="badge badge-info">${spot.type}</span></td>
+                                    <td><span class="badge ${statusClass}">${spot.status}</span></td>
+                                    <td>${spot.currentVehicle || '-'}</td>
+                                    <td>
+                                        ${spot.status === 'Occupied' 
+                                            ? `<button class="btn" onclick="markAvailable('${spot.id}')">Mark Available</button>`
+                                            : `<button class="btn btn-danger" onclick="deleteSpot('${spot.id}')">Delete</button>`
+                                        }
+                                    </td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        document.getElementById('addSpotForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const spotData = {
+                lotId: document.getElementById('lotId').value,
+                spotNumber: document.getElementById('spotNumber').value,
+                floor: document.getElementById('floor').value,
+                type: document.getElementById('type').value
+            };
+
+            const result = window.ParkEase.addParkingSpot(spotData);
+
+            if (result.success) {
+                alert('Parking spot added successfully!');
+                document.getElementById('addSpotForm').reset();
+                loadParkingSpots();
+            } else {
+                alert(result.message);
+            }
+        });
+
+        function markAvailable(spotId) {
+            if (confirm('Mark this spot as available? This will end any active booking.')) {
+                let spots = window.ParkEase.getData('parkingSpots');
+                const spot = spots.find(s => s.id === spotId);
+                
+                if (spot) {
+                    spot.status = 'Available';
+                    spot.currentVehicle = null;
+                    window.ParkEase.saveData('parkingSpots', spots);
+                    
+                    alert('Spot marked as available!');
+                    loadParkingSpots();
+                }
+            }
+        }
+
+        function deleteSpot(spotId) {
+            if (confirm('Are you sure you want to delete this parking spot?')) {
+                let spots = window.ParkEase.getData('parkingSpots');
+                spots = spots.filter(s => s.id !== spotId);
+                window.ParkEase.saveData('parkingSpots', spots);
+                
+                alert('Parking spot deleted successfully!');
+                loadParkingSpots();
+            }
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                window.ParkEase.logout();
+            }
+        }
+
+        loadLots();
+        loadParkingSpots();
+    </script>
+</body>
+</html>

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Users - Admin</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav>
+        <h1>🚗 ParkEase Admin</h1>
+        <ul>
+            <li><a href="admin-dashboard.html">Dashboard</a></li>
+            <li><a href="admin-lots.html">Parking Lots</a></li>
+            <li><a href="admin-spots.html">Parking Spots</a></li>
+            <li><a href="admin-users.html" class="active">Users</a></li>
+            <li><a href="admin-bookings.html">Bookings</a></li>
+            <li><a href="#" onclick="logout()">Logout</a></li> 
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1 style="text-align: center; margin-bottom: 2rem;">Manage Users</h1>
+
+        <div class="grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 2rem;">
+            <div class="stat-card card">
+                <div class="stat-icon">👥</div>
+                <h3 id="totalUsers">0</h3>
+                <p>Total Users</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">✅</div>
+                <h3 id="activeUsers">0</h3>
+                <p>Active Users</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">🚫</div>
+                <h3 id="blockedUsers">0</h3>
+                <p>Blocked Users</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">🆕</div>
+                <h3 id="newUsers">0</h3>
+                <p>New This Month</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>All Registered Users</h2>
+                <select id="filterStatus" onchange="loadUsers()" style="padding: 0.5rem; border-radius: 5px; border: 2px solid #e9ecef;">
+                    <option value="">All Users</option>
+                    <option value="Active">Active Only</option>
+                    <option value="Blocked">Blocked Only</option>
+                </select>
+            </div>
+            <div id="usersList"></div>
+        </div>
+    </div>
+
+    <!-- User Details Modal -->
+    <div id="userModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; overflow-y: auto;">
+        <div style="background: white; max-width: 800px; margin: 2rem auto; border-radius: 15px; padding: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>User Details</h2>
+                <button onclick="closeUserModal()" class="btn">✕ Close</button>
+            </div>
+            <div id="userDetails"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2025 ParkEase. All rights reserved.</p>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        if (!window.ParkEase.isAdminLoggedIn()) {
+            window.location.href = 'admin-login.html';
+        }
+
+        function loadUserStats() {
+            const users = window.ParkEase.getData('users');
+            const activeUsers = users.filter(u => u.status === 'Active').length;
+            const blockedUsers = users.filter(u => u.status === 'Blocked').length;
+
+            document.getElementById('totalUsers').textContent = users.length;
+            document.getElementById('activeUsers').textContent = activeUsers;
+            document.getElementById('blockedUsers').textContent = blockedUsers;
+            document.getElementById('newUsers').textContent = Math.floor(users.length * 0.1); // Mock data
+        }
+
+        function loadUsers() {
+            const users = window.ParkEase.getData('users');
+            const container = document.getElementById('usersList');
+            const filterStatus = document.getElementById('filterStatus').value;
+
+            let filteredUsers = users;
+            if (filterStatus) {
+                filteredUsers = users.filter(u => u.status === filterStatus);
+            }
+
+            if (filteredUsers.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">No users found.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User ID</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Vehicles</th>
+                            <th>Total Bookings</th>
+                            <th>Total Spent</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filteredUsers.map(user => {
+                            const statusClass = user.status === 'Active' ? 'badge-success' : 'badge-danger';
+
+                            return `
+                                <tr>
+                                    <td><strong>${user.id}</strong></td>
+                                    <td>${user.name}</td>
+                                    <td>${user.email}</td>
+                                    <td>${user.phone}</td>
+                                    <td>${user.vehicles.length}</td>
+                                    <td>${user.totalBookings}</td>
+                                    <td>₹${user.totalSpent}</td>
+                                    <td><span class="badge ${statusClass}">${user.status}</span></td>
+                                    <td>
+                                        <button class="btn btn-primary" onclick="viewUserDetails('${user.id}')">View Details</button>
+                                        ${user.status === 'Active' 
+                                            ? `<button class="btn btn-danger" onclick="blockUser('${user.id}')">Block</button>`
+                                            : `<button class="btn btn-success" onclick="unblockUser('${user.id}')">Unblock</button>`
+                                        }
+                                    </td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function viewUserDetails(userId) {
+            const users = window.ParkEase.getData('users');
+            const bookings = window.ParkEase.getData('bookings');
+            const user = users.find(u => u.id === userId);
+            
+            if (!user) return;
+
+            const userBookings = bookings.filter(b => b.userId === userId);
+            const activeBookings = userBookings.filter(b => b.status === 'Active').length;
+            const completedBookings = userBookings.filter(b => b.status === 'Completed').length;
+
+            document.getElementById('userDetails').innerHTML = `
+                <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 8px; margin-bottom: 1rem;">
+                    <h3>${user.name}</h3>
+                    <p><strong>User ID:</strong> ${user.id}</p>
+                    <p><strong>Email:</strong> ${user.email}</p>
+                    <p><strong>Phone:</strong> ${user.phone}</p>
+                    <p><strong>Status:</strong> <span class="badge ${user.status === 'Active' ? 'badge-success' : 'badge-danger'}">${user.status}</span></p>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem;">
+                    <div style="background: #e3f2fd; padding: 1rem; border-radius: 8px; text-align: center;">
+                        <h3 style="color: #1976d2; margin-bottom: 0.5rem;">${user.vehicles.length}</h3>
+                        <p style="margin: 0;">Vehicles</p>
+                    </div>
+                    <div style="background: #fff3e0; padding: 1rem; border-radius: 8px; text-align: center;">
+                        <h3 style="color: #f57c00; margin-bottom: 0.5rem;">${activeBookings}</h3>
+                        <p style="margin: 0;">Active Bookings</p>
+                    </div>
+                    <div style="background: #e8f5e9; padding: 1rem; border-radius: 8px; text-align: center;">
+                        <h3 style="color: #388e3c; margin-bottom: 0.5rem;">${completedBookings}</h3>
+                        <p style="margin: 0;">Completed</p>
+                    </div>
+                </div>
+
+                <h3>Vehicles</h3>
+                ${user.vehicles.length > 0 ? `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Plate Number</th>
+                                <th>Type</th>
+                                <th>Color</th>
+                                <th>Brand</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${user.vehicles.map(v => `
+                                <tr>
+                                    <td><strong>${v.plate}</strong></td>
+                                    <td>${v.type}</td>
+                                    <td>${v.color}</td>
+                                    <td>${v.brand}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                ` : '<p style="text-align: center; color: #666; padding: 1rem;">No vehicles registered</p>'}
+
+                <h3 style="margin-top: 2rem;">Recent Bookings</h3>
+                ${userBookings.length > 0 ? `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Booking ID</th>
+                                <th>Vehicle</th>
+                                <th>Entry Time</th>
+                                <th>Status</th>
+                                <th>Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${userBookings.slice(-5).reverse().map(b => `
+                                <tr>
+                                    <td><strong>${b.id}</strong></td>
+                                    <td>${b.vehicle}</td>
+                                    <td>${new Date(b.entryTime).toLocaleString()}</td>
+                                    <td><span class="badge ${b.status === 'Active' ? 'badge-warning' : 'badge-success'}">${b.status}</span></td>
+                                    <td>₹${b.amount}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                ` : '<p style="text-align: center; color: #666; padding: 1rem;">No bookings yet</p>'}
+            `;
+
+            document.getElementById('userModal').style.display = 'block';
+        }
+
+        function closeUserModal() {
+            document.getElementById('userModal').style.display = 'none';
+        }
+
+        function blockUser(userId) {
+            if (confirm('Are you sure you want to block this user? They will not be able to login.')) {
+                const result = window.ParkEase.blockUser(userId);
+                if (result.success) {
+                    alert('User blocked successfully!');
+                    loadUserStats();
+                    loadUsers();
+                } else {
+                    alert(result.message);
+                }
+            }
+        }
+
+        function unblockUser(userId) {
+            if (confirm('Are you sure you want to unblock this user?')) {
+                const result = window.ParkEase.unblockUser(userId);
+                if (result.success) {
+                    alert('User unblocked successfully!');
+                    loadUserStats();
+                    loadUsers();
+                } else {
+                    alert(result.message);
+                }
+            }
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                window.ParkEase.logout();
+            }
+        }
+
+        loadUserStats();
+        loadUsers();
+    </script>
+</body>
+</html>

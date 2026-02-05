@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Booking History - ParkEase</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav>
+        <h1>🚗 ParkEase</h1>
+        <ul>
+            <li><a href="user-dashboard.html">Dashboard</a></li>
+            <li><a href="user-book-parking.html">Book Parking</a></li>
+            <li><a href="user-vehicles.html">My Vehicles</a></li>
+            <li><a href="user-bookings.html">My Bookings</a></li>
+            <li><a href="#" onclick="logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1 style="text-align: center; margin-bottom: 2rem;">Booking History</h1>
+
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>Completed Bookings</h2>
+                <div>
+                    <span style="margin-right: 1rem;">Total Spent: <strong id="totalSpent">₹0</strong></span>
+                    <a href="user-bookings.html" class="btn">View Active</a>
+                </div>
+            </div>
+            <div id="bookingHistory"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2025 ParkEase. All rights reserved.</p>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        if (!window.ParkEase.isLoggedIn()) {
+            window.location.href = 'user-login.html';
+        }
+
+        const currentUser = window.ParkEase.getCurrentUser();
+
+        function loadBookingHistory() {
+            const bookings = window.ParkEase.getData('bookings');
+            const lots = window.ParkEase.getData('parkingLots');
+            const spots = window.ParkEase.getData('parkingSpots');
+            
+            const completedBookings = bookings.filter(b => b.userId === currentUser.id && b.status === 'Completed')
+                .sort((a, b) => new Date(b.exitTime) - new Date(a.exitTime));
+            
+            const container = document.getElementById('bookingHistory');
+
+            // Calculate total spent
+            const totalSpent = completedBookings.reduce((sum, b) => sum + b.amount, 0);
+            document.getElementById('totalSpent').textContent = `₹${totalSpent}`;
+
+            if (completedBookings.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">No booking history yet.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Booking ID</th>
+                            <th>Vehicle</th>
+                            <th>Parking Lot</th>
+                            <th>Spot</th>
+                            <th>Entry Time</th>
+                            <th>Exit Time</th>
+                            <th>Duration</th>
+                            <th>Amount Paid</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${completedBookings.map(booking => {
+                            const lot = lots.find(l => l.id === booking.lotId);
+                            const spot = spots.find(s => s.id === booking.spotId);
+                            const entryTime = new Date(booking.entryTime);
+                            const exitTime = new Date(booking.exitTime);
+                            const duration = exitTime - entryTime;
+                            const hours = Math.floor(duration / (1000 * 60 * 60));
+                            const minutes = Math.floor((duration % (1000 * 60 * 60)) / (1000 * 60));
+
+                            return `
+                                <tr>
+                                    <td><strong>${booking.id}</strong></td>
+                                    <td>${booking.vehicle}</td>
+                                    <td>${lot ? lot.name : 'Unknown'}</td>
+                                    <td>${spot ? spot.spotNumber : 'Unknown'}</td>
+                                    <td>${entryTime.toLocaleString()}</td>
+                                    <td>${exitTime.toLocaleString()}</td>
+                                    <td>${hours}h ${minutes}m</td>
+                                    <td><strong>₹${booking.amount}</strong></td>
+                                    <td><span class="badge badge-success">Completed</span></td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                window.ParkEase.logout();
+            }
+        }
+
+        loadBookingHistory();
+    </script>
+</body>
+</html>

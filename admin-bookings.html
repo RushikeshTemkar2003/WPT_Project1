@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Bookings - Admin</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav>
+        <h1>🚗 ParkEase Admin</h1>
+        <ul>
+            <li><a href="admin-dashboard.html">Dashboard</a></li>
+            <li><a href="admin-lots.html">Parking Lots</a></li>
+            <li><a href="admin-spots.html">Parking Spots</a></li>
+            <li><a href="admin-users.html">Users</a></li>
+            <li><a href="admin-bookings.html" class="active">Bookings</a></li>
+            <li><a href="#" onclick="logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1 style="text-align: center; margin-bottom: 2rem;">Manage Bookings</h1>
+
+        <div class="card">
+            <h2>Active Bookings</h2>
+            <div id="activeBookings"></div>
+        </div>
+
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>Completed Bookings</h2>
+                <select id="filterPeriod" onchange="loadCompletedBookings()" style="padding: 0.5rem; border-radius: 5px; border: 2px solid #e9ecef;">
+                    <option value="today">Today</option>
+                    <option value="week">This Week</option>
+                    <option value="month">This Month</option>
+                    <option value="all">All Time</option>
+                </select>
+            </div>
+            <div id="completedBookings"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2025 ParkEase. All rights reserved.</p>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        if (!window.ParkEase.isAdminLoggedIn()) {
+            window.location.href = 'admin-login.html';
+        }
+
+        function loadActiveBookings() {
+            const bookings = window.ParkEase.getData('bookings');
+            const users = window.ParkEase.getData('users');
+            const lots = window.ParkEase.getData('parkingLots');
+            const spots = window.ParkEase.getData('parkingSpots');
+            
+            const activeBookings = bookings.filter(b => b.status === 'Active');
+            const container = document.getElementById('activeBookings');
+
+            if (activeBookings.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">No active bookings at the moment.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Booking ID</th>
+                            <th>User Name</th>
+                            <th>Vehicle</th>
+                            <th>Parking Lot</th>
+                            <th>Spot</th>
+                            <th>Entry Time</th>
+                            <th>Duration</th>
+                            <th>Current Amount</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${activeBookings.map(booking => {
+                            const user = users.find(u => u.id === booking.userId);
+                            const lot = lots.find(l => l.id === booking.lotId);
+                            const spot = spots.find(s => s.id === booking.spotId);
+                            const entryTime = new Date(booking.entryTime);
+                            const now = new Date();
+                            const hours = Math.floor((now - entryTime) / (1000 * 60 * 60));
+                            const minutes = Math.floor(((now - entryTime) % (1000 * 60 * 60)) / (1000 * 60));
+                            const currentAmount = Math.ceil((now - entryTime) / (1000 * 60 * 60)) * (lot ? lot.rate : 0);
+
+                            return `
+                                <tr>
+                                    <td><strong>${booking.id}</strong></td>
+                                    <td>${user ? user.name : 'Unknown'}</td>
+                                    <td>${booking.vehicle}</td>
+                                    <td>${lot ? lot.name : 'Unknown'}</td>
+                                    <td>${spot ? spot.spotNumber : 'Unknown'}</td>
+                                    <td>${entryTime.toLocaleString()}</td>
+                                    <td>${hours}h ${minutes}m</td>
+                                    <td>₹${currentAmount}</td>
+                                    <td>
+                                        <button class="btn" onclick="viewBookingDetails('${booking.id}')">View</button>
+                                        <button class="btn btn-danger" onclick="forceExit('${booking.id}')">Force Exit</button>
+                                    </td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function loadCompletedBookings() {
+            const bookings = window.ParkEase.getData('bookings');
+            const users = window.ParkEase.getData('users');
+            const lots = window.ParkEase.getData('parkingLots');
+            const spots = window.ParkEase.getData('parkingSpots');
+            const period = document.getElementById('filterPeriod').value;
+            
+            let completedBookings = bookings.filter(b => b.status === 'Completed');
+
+            // Filter by period
+            const now = new Date();
+            if (period === 'today') {
+                completedBookings = completedBookings.filter(b => {
+                    const exitDate = new Date(b.exitTime);
+                    return exitDate.toDateString() === now.toDateString();
+                });
+            } else if (period === 'week') {
+                const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+                completedBookings = completedBookings.filter(b => new Date(b.exitTime) >= weekAgo);
+            } else if (period === 'month') {
+                const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+                completedBookings = completedBookings.filter(b => new Date(b.exitTime) >= monthAgo);
+            }
+
+            completedBookings = completedBookings.sort((a, b) => new Date(b.exitTime) - new Date(a.exitTime));
+
+            const container = document.getElementById('completedBookings');
+
+            if (completedBookings.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">No completed bookings found for this period.</p>';
+                return;
+            }
+
+            // Calculate total revenue
+            const totalRevenue = completedBookings.reduce((sum, b) => sum + b.amount, 0);
+
+            container.innerHTML = `
+                <div style="background: #e8f5e9; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; text-align: center;">
+                    <h3 style="color: #388e3c; margin: 0;">Total Revenue: ₹${totalRevenue}</h3>
+                    <p style="margin: 0.5rem 0 0 0; color: #666;">${completedBookings.length} bookings completed</p>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Booking ID</th>
+                            <th>User Name</th>
+                            <th>Vehicle</th>
+                            <th>Parking Lot</th>
+                            <th>Entry Time</th>
+                            <th>Exit Time</th>
+                            <th>Duration</th>
+                            <th>Amount</th>
+                            <th>Payment</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${completedBookings.map(booking => {
+                            const user = users.find(u => u.id === booking.userId);
+                            const lot = lots.find(l => l.id === booking.lotId);
+                            const entryTime = new Date(booking.entryTime);
+                            const exitTime = new Date(booking.exitTime);
+                            const duration = exitTime - entryTime;
+                            const hours = Math.floor(duration / (1000 * 60 * 60));
+                            const minutes = Math.floor((duration % (1000 * 60 * 60)) / (1000 * 60));
+
+                            return `
+                                <tr>
+                                    <td><strong>${booking.id}</strong></td>
+                                    <td>${user ? user.name : 'Unknown'}</td>
+                                    <td>${booking.vehicle}</td>
+                                    <td>${lot ? lot.name : 'Unknown'}</td>
+                                    <td>${entryTime.toLocaleString()}</td>
+                                    <td>${exitTime.toLocaleString()}</td>
+                                    <td>${hours}h ${minutes}m</td>
+                                    <td><strong>₹${booking.amount}</strong></td>
+                                    <td><span class="badge badge-success">Paid</span></td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function viewBookingDetails(bookingId) {
+            const bookings = window.ParkEase.getData('bookings');
+            const users = window.ParkEase.getData('users');
+            const lots = window.ParkEase.getData('parkingLots');
+            const spots = window.ParkEase.getData('parkingSpots');
+            
+            const booking = bookings.find(b => b.id === bookingId);
+            if (!booking) return;
+
+            const user = users.find(u => u.id === booking.userId);
+            const lot = lots.find(l => l.id === booking.lotId);
+            const spot = spots.find(s => s.id === booking.spotId);
+            const entryTime = new Date(booking.entryTime);
+
+            let details = `
+                Booking ID: ${booking.id}
+                User: ${user ? user.name : 'Unknown'} (${user ? user.email : 'N/A'})
+                Vehicle: ${booking.vehicle}
+                Parking Lot: ${lot ? lot.name : 'Unknown'}
+                Location: ${lot ? lot.location : 'Unknown'}
+                Spot: ${spot ? spot.spotNumber : 'Unknown'} - ${spot ? spot.floor : 'Unknown'}
+                Entry Time: ${entryTime.toLocaleString()}
+                Status: ${booking.status}
+            `;
+
+            if (booking.status === 'Completed') {
+                const exitTime = new Date(booking.exitTime);
+                details += `\nExit Time: ${exitTime.toLocaleString()}\nAmount Paid: ₹${booking.amount}`;
+            }
+
+            alert(details);
+        }
+
+        function forceExit(bookingId) {
+            if (confirm('Are you sure you want to force exit this booking? This will end the parking session.')) {
+                const result = window.ParkEase.completeBooking(bookingId);
+                if (result.success) {
+                    alert(`Booking completed!\nAmount: ₹${result.amount}`);
+                    loadActiveBookings();
+                    loadCompletedBookings();
+                } else {
+                    alert(result.message);
+                }
+            }
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                window.ParkEase.logout();
+            }
+        }
+
+        loadActiveBookings();
+        loadCompletedBookings();
+
+        // Auto-refresh every 30 seconds
+        setInterval(() => {
+            loadActiveBookings();
+        }, 30000);
+    </script>
+</body>
+</html>

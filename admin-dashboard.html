@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - ParkEase</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav>
+        <h1>🚗 ParkEase Admin</h1>
+        <ul>
+            <li><a href="admin-dashboard.html" class="active">Dashboard</a></li>
+            <li><a href="admin-lots.html">Parking Lots</a></li>
+            <li><a href="admin-spots.html">Parking Spots</a></li>
+            <li><a href="admin-users.html">Users</a></li>
+            <li><a href="admin-bookings.html">Bookings</a></li>
+            <li><a href="#" onclick="logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <div class="hero" style="padding: 2rem;">
+            <h2>Admin Dashboard</h2>
+            <p>Parking Management System Control Panel</p>
+        </div>
+
+        <div class="grid">
+            <div class="stat-card card">
+                <div class="stat-icon">🏢</div>
+                <h3 id="totalLots">0</h3>
+                <p>Total Parking Lots</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">🅿️</div>
+                <h3 id="totalSpots">0</h3>
+                <p>Total Spots</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">🚗</div>
+                <h3 id="occupiedSpots">0</h3>
+                <p>Occupied Spots</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">✅</div>
+                <h3 id="availableSpots">0</h3>
+                <p>Available Spots</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">💰</div>
+                <h3 id="todayRevenue">₹0</h3>
+                <p>Today's Revenue</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">👥</div>
+                <h3 id="totalUsers">0</h3>
+                <p>Total Users</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">🎫</div>
+                <h3 id="activeBookings">0</h3>
+                <p>Active Bookings</p>
+            </div>
+            <div class="stat-card card">
+                <div class="stat-icon">📊</div>
+                <h3 id="totalBookings">0</h3>
+                <p>Total Bookings</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Quick Actions</h2>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <a href="admin-lots.html" class="btn btn-primary">🏢 Manage Parking Lots</a>
+                <a href="admin-spots.html" class="btn btn-primary">🅿️ Manage Spots</a>
+                <a href="admin-bookings.html" class="btn btn-primary">🎫 All Bookings</a>
+                <a href="admin-users.html" class="btn btn-primary">👥 Manage Users</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Recent Activity</h2>
+            <div id="recentActivity">
+                <p style="text-align: center; color: #666; padding: 2rem;">Loading recent activity...</p>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2025 ParkEase. All rights reserved.</p>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        // Check if admin is logged in
+        if (!window.ParkEase.isAdminLoggedIn()) {
+            window.location.href = 'admin-login.html';
+        }
+
+        // Load statistics
+        const stats = window.ParkEase.getStatistics();
+        document.getElementById('totalLots').textContent = stats.totalLots;
+        document.getElementById('totalSpots').textContent = stats.totalSpots;
+        document.getElementById('occupiedSpots').textContent = stats.occupiedSpots;
+        document.getElementById('availableSpots').textContent = stats.availableSpots;
+        document.getElementById('activeBookings').textContent = stats.activeBookings;
+
+        // Load additional data
+        const users = window.ParkEase.getData('users');
+        const bookings = window.ParkEase.getData('bookings');
+        
+        document.getElementById('totalUsers').textContent = users.length;
+        document.getElementById('totalBookings').textContent = bookings.length;
+
+        // Calculate today's revenue
+        const today = new Date().toDateString();
+        const todayBookings = bookings.filter(b => {
+            return b.status === 'Completed' && new Date(b.exitTime).toDateString() === today;
+        });
+        const todayRevenue = todayBookings.reduce((sum, b) => sum + b.amount, 0);
+        document.getElementById('todayRevenue').textContent = `₹${todayRevenue}`;
+
+        // Load recent activity
+        const lots = window.ParkEase.getData('parkingLots');
+        const spots = window.ParkEase.getData('parkingSpots');
+        const recentBookings = bookings.slice(-10).reverse();
+
+        if (recentBookings.length > 0) {
+            let activityHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Action</th>
+                            <th>User</th>
+                            <th>Vehicle</th>
+                            <th>Spot</th>
+                            <th>Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            recentBookings.forEach(booking => {
+                const user = users.find(u => u.id === booking.userId);
+                const spot = spots.find(s => s.id === booking.spotId);
+                const action = booking.status === 'Active' ? 'Entry' : 'Exit';
+                const time = new Date(booking.status === 'Active' ? booking.entryTime : booking.exitTime);
+                const badgeClass = action === 'Entry' ? 'badge-success' : 'badge-danger';
+
+                activityHTML += `
+                    <tr>
+                        <td>${time.toLocaleTimeString()}</td>
+                        <td><span class="badge ${badgeClass}">${action}</span></td>
+                        <td>${user ? user.name : 'Unknown'}</td>
+                        <td>${booking.vehicle}</td>
+                        <td>${spot ? spot.spotNumber : 'Unknown'}</td>
+                        <td>₹${booking.amount}</td>
+                    </tr>
+                `;
+            });
+
+            activityHTML += '</tbody></table>';
+            document.getElementById('recentActivity').innerHTML = activityHTML;
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                window.ParkEase.logout();
+            }
+        }
+    </script>
+</body>
+</html>

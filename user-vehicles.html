@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Vehicles - ParkEase</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav>
+        <h1>🚗 ParkEase</h1>
+        <ul>
+            <li><a href="user-dashboard.html">Dashboard</a></li>
+            <li><a href="user-book-parking.html">Book Parking</a></li>
+            <li><a href="user-vehicles.html" class="active">My Vehicles</a></li>
+            <li><a href="user-bookings.html">My Bookings</a></li>
+            <li><a href="#" onclick="logout()">Logout</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1 style="text-align: center; margin-bottom: 2rem;">My Vehicles</h1>
+
+        <div id="vehiclesList" class="grid"></div>
+
+        <div class="card">
+            <h2>Add New Vehicle</h2>
+            <form id="addVehicleForm">
+                <div class="form-group">
+                    <label for="plate">Vehicle Plate Number</label>
+                    <input type="text" id="plate" placeholder="e.g., MH12AB1234" required pattern="[A-Z]{2}[0-9]{2}[A-Z]{2}[0-9]{4}">
+                    <small style="color: #666;">Format: MH12AB1234</small>
+                </div>
+                <div class="form-group">
+                    <label for="type">Vehicle Type</label>
+                    <select id="type" required>
+                        <option value="">Select Type</option>
+                        <option value="Sedan">Sedan</option>
+                        <option value="SUV">SUV</option>
+                        <option value="Hatchback">Hatchback</option>
+                        <option value="Truck">Truck</option>
+                        <option value="Motorcycle">Motorcycle</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="color">Color</label>
+                    <input type="text" id="color" placeholder="e.g., Black" required>
+                </div>
+                <div class="form-group">
+                    <label for="brand">Brand/Model</label>
+                    <input type="text" id="brand" placeholder="e.g., Honda City" required>
+                </div>
+                <button type="submit" class="btn btn-success">Add Vehicle</button>
+            </form>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2025 ParkEase. All rights reserved.</p>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        if (!window.ParkEase.isLoggedIn()) {
+            window.location.href = 'user-login.html';
+        }
+
+        const currentUser = window.ParkEase.getCurrentUser();
+
+        function loadVehicles() {
+            const vehiclesContainer = document.getElementById('vehiclesList');
+            
+            if (currentUser.vehicles.length === 0) {
+                vehiclesContainer.innerHTML = '<div class="card"><p style="text-align: center; color: #666;">No vehicles added yet. Add your first vehicle below!</p></div>';
+                return;
+            }
+
+            vehiclesContainer.innerHTML = currentUser.vehicles.map(vehicle => `
+                <div class="card" style="border: 2px solid #667eea;">
+                    <div style="text-align: center; font-size: 3rem; margin-bottom: 1rem;">🚗</div>
+                    <h3 style="text-align: center; color: #667eea;">${vehicle.plate}</h3>
+                    <p class="info-row"><strong>Type:</strong> ${vehicle.type}</p>
+                    <p class="info-row"><strong>Color:</strong> ${vehicle.color}</p>
+                    <p class="info-row"><strong>Brand:</strong> ${vehicle.brand}</p>
+                    <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+                        <button class="btn btn-danger" onclick="removeVehicle('${vehicle.plate}')" style="flex: 1;">Remove</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        document.getElementById('addVehicleForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const vehicleData = {
+                plate: document.getElementById('plate').value.toUpperCase(),
+                type: document.getElementById('type').value,
+                color: document.getElementById('color').value,
+                brand: document.getElementById('brand').value
+            };
+
+            // Check if vehicle already exists
+            if (currentUser.vehicles.some(v => v.plate === vehicleData.plate)) {
+                alert('This vehicle is already added!');
+                return;
+            }
+
+            const result = window.ParkEase.addVehicle(currentUser.id, vehicleData);
+
+            if (result.success) {
+                alert('Vehicle added successfully!');
+                // Update current user
+                const users = window.ParkEase.getData('users');
+                const updatedUser = users.find(u => u.id === currentUser.id);
+                sessionStorage.setItem('currentUser', JSON.stringify(updatedUser));
+                location.reload();
+            } else {
+                alert(result.message);
+            }
+        });
+
+        function removeVehicle(plate) {
+            if (confirm('Are you sure you want to remove this vehicle?')) {
+                const result = window.ParkEase.removeVehicle(currentUser.id, plate);
+
+                if (result.success) {
+                    alert('Vehicle removed successfully!');
+                    // Update current user
+                    const users = window.ParkEase.getData('users');
+                    const updatedUser = users.find(u => u.id === currentUser.id);
+                    sessionStorage.setItem('currentUser', JSON.stringify(updatedUser));
+                    location.reload();
+                } else {
+                    alert(result.message);
+                }
+            }
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                window.ParkEase.logout();
+            }
+        }
+
+        loadVehicles();
+    </script>
+</body>
+</html>

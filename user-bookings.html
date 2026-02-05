@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Bookings - ParkEase</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav>
+        <h1>🚗 ParkEase</h1>
+        <ul>
+            <li><a href="user-dashboard.html">Dashboard</a></li>
+            <li><a href="user-book-parking.html">Book Parking</a></li>
+            <li><a href="user-vehicles.html">My Vehicles</a></li>
+            <li><a href="user-bookings.html" class="active">My Bookings</a></li>
+            <li><a href="#" onclick="logout()">Logout</a></li>  
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1 style="text-align: center; margin-bottom: 2rem;">My Active Bookings</h1>
+
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>Active Bookings</h2>
+                <a href="user-history.html" class="btn">View History</a>
+            </div>
+            <div id="activeBookings"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2025 ParkEase. All rights reserved.</p>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        if (!window.ParkEase.isLoggedIn()) {
+            window.location.href = 'user-login.html';
+        }
+
+        const currentUser = window.ParkEase.getCurrentUser();
+
+        function loadActiveBookings() {
+            const bookings = window.ParkEase.getData('bookings');
+            const lots = window.ParkEase.getData('parkingLots');
+            const spots = window.ParkEase.getData('parkingSpots');
+            
+            const activeBookings = bookings.filter(b => b.userId === currentUser.id && b.status === 'Active');
+            const container = document.getElementById('activeBookings');
+
+            if (activeBookings.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">No active bookings. <a href="user-book-parking.html">Book a spot now!</a></p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Booking ID</th>
+                            <th>Vehicle</th>
+                            <th>Parking Lot</th>
+                            <th>Spot</th>
+                            <th>Entry Time</th>
+                            <th>Duration</th>
+                            <th>Current Amount</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${activeBookings.map(booking => {
+                            const lot = lots.find(l => l.id === booking.lotId);
+                            const spot = spots.find(s => s.id === booking.spotId);
+                            const entryTime = new Date(booking.entryTime);
+                            const now = new Date();
+                            const hours = Math.floor((now - entryTime) / (1000 * 60 * 60));
+                            const minutes = Math.floor(((now - entryTime) % (1000 * 60 * 60)) / (1000 * 60));
+                            const currentAmount = Math.ceil((now - entryTime) / (1000 * 60 * 60)) * lot.rate;
+
+                            return `
+                                <tr>
+                                    <td><strong>${booking.id}</strong></td>
+                                    <td>${booking.vehicle}</td>
+                                    <td>${lot.name}</td>
+                                    <td>${spot.spotNumber} (${spot.floor})</td>
+                                    <td>${entryTime.toLocaleString()}</td>
+                                    <td>${hours}h ${minutes}m</td>
+                                    <td>₹${currentAmount}</td>
+                                    <td><span class="badge badge-warning">Active</span></td>
+                                    <td><button class="btn btn-success" onclick="exitParking('${booking.id}', ${currentAmount})">Exit & Pay</button></td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function exitParking(bookingId, estimatedAmount) {
+            if (confirm(`Exit and pay approximately ₹${estimatedAmount}?\n\nThe final amount will be calculated based on actual exit time.`)) {
+                const result = window.ParkEase.completeBooking(bookingId);
+                if (result.success) {
+                    alert(`Booking completed successfully!\n\nTotal Amount: ₹${result.amount}\n\nThank you for using ParkEase!`);
+                    
+                    // Update current user data
+                    const users = window.ParkEase.getData('users');
+                    const updatedUser = users.find(u => u.id === currentUser.id);
+                    sessionStorage.setItem('currentUser', JSON.stringify(updatedUser));
+                    
+                    location.reload();
+                } else {
+                    alert(result.message);
+                }
+            }
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                window.ParkEase.logout();
+            }
+        }
+
+        loadActiveBookings();
+
+        // Auto-refresh every 30 seconds to update duration
+        setInterval(loadActiveBookings, 30000);
+    </script>
+</body>
+</html>

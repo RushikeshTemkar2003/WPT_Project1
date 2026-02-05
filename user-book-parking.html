@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Parking - ParkEase</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav>
+        <h1>🚗 ParkEase</h1>
+        <ul>
+            <li><a href="user-dashboard.html">Dashboard</a></li>
+            <li><a href="user-book-parking.html" class="active">Book Parking</a></li>
+            <li><a href="user-vehicles.html">My Vehicles</a></li>
+            <li><a href="user-bookings.html">My Bookings</a></li>
+            <li><a href="#" onclick="logout()">Logout</a></li> 
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1 style="text-align: center; margin-bottom: 2rem;">Book Parking Spot</h1>
+
+        <div class="card">
+            <h2>Available Parking Lots</h2>
+            <div id="parkingLots" class="grid"></div>
+        </div>
+
+        <!-- Modal for spot selection -->
+        <div id="spotModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; overflow-y: auto;">
+            <div style="background: white; max-width: 900px; margin: 2rem auto; border-radius: 15px; padding: 2rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h2 id="modalTitle">Select Parking Spot</h2>
+                    <button onclick="closeModal()" class="btn" style="padding: 0.5rem 1rem;">✕ Close</button>
+                </div>
+                <div id="spotsList"></div>
+            </div>
+        </div>
+
+        <!-- Modal for booking confirmation -->
+        <div id="confirmModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000;">
+            <div style="background: white; max-width: 600px; margin: 5rem auto; border-radius: 15px; padding: 2rem;">
+                <h2 style="text-align: center;">Confirm Booking</h2>
+                <div id="bookingDetails" style="margin: 2rem 0;"></div>
+                <div style="display: flex; gap: 1rem;">
+                    <button onclick="confirmBooking()" class="btn btn-success" style="flex: 1;">Confirm Booking</button>
+                    <button onclick="closeConfirmModal()" class="btn" style="flex: 1;">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2025 ParkEase. All rights reserved.</p>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        if (!window.ParkEase.isLoggedIn()) {
+            window.location.href = 'user-login.html';
+        }
+
+        const currentUser = window.ParkEase.getCurrentUser();
+        let selectedLot = null;
+        let selectedSpot = null;
+
+        function loadParkingLots() {
+            const lots = window.ParkEase.getData('parkingLots');
+            const spots = window.ParkEase.getData('parkingSpots');
+            const lotsContainer = document.getElementById('parkingLots');
+
+            lotsContainer.innerHTML = lots.map(lot => {
+                const lotSpots = spots.filter(s => s.lotId === lot.id);
+                const available = lotSpots.filter(s => s.status === 'Available').length;
+                
+                return `
+                    <div class="card" style="border: 2px solid #667eea;">
+                        <h3>${lot.name}</h3>
+                        <p class="info-row"><strong>📍 Location:</strong> ${lot.location}</p>
+                        <p class="info-row"><strong>🅿️ Total Spots:</strong> ${lot.totalSpots}</p>
+                        <p class="info-row"><strong>✅ Available:</strong> ${available} spots</p>
+                        <p class="info-row"><strong>💰 Rate:</strong> ₹${lot.rate}/hour</p>
+                        <button class="btn btn-primary" onclick="viewSpots('${lot.id}')" ${available === 0 ? 'disabled' : ''}>
+                            ${available > 0 ? 'View Spots' : 'Fully Booked'}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function viewSpots(lotId) {
+            const lots = window.ParkEase.getData('parkingLots');
+            const spots = window.ParkEase.getData('parkingSpots');
+            const lot = lots.find(l => l.id === lotId);
+            selectedLot = lot;
+
+            const availableSpots = spots.filter(s => s.lotId === lotId && s.status === 'Available');
+
+            document.getElementById('modalTitle').textContent = `Select Spot - ${lot.name}`;
+            document.getElementById('spotsList').innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Spot Number</th>
+                            <th>Floor</th>
+                            <th>Type</th>
+                            <th>Rate</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${availableSpots.map(spot => `
+                            <tr>
+                                <td><strong>${spot.spotNumber}</strong></td>
+                                <td>${spot.floor}</td>
+                                <td><span class="badge badge-info">${spot.type}</span></td>
+                                <td>₹${lot.rate}/hour</td>
+                                <td><button class="btn btn-primary" onclick="selectSpot('${spot.id}')">Book Now</button></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+
+            document.getElementById('spotModal').style.display = 'block';
+        }
+
+        function selectSpot(spotId) {
+            const spots = window.ParkEase.getData('parkingSpots');
+            selectedSpot = spots.find(s => s.id === spotId);
+
+            if (currentUser.vehicles.length === 0) {
+                alert('Please add a vehicle first!');
+                window.location.href = 'user-vehicles.html';
+                return;
+            }
+
+            document.getElementById('bookingDetails').innerHTML = `
+                <div class="form-group">
+                    <label>Select Vehicle</label>
+                    <select id="selectedVehicle" style="width: 100%;">
+                        ${currentUser.vehicles.map(v => `
+                            <option value="${v.plate}">${v.plate} - ${v.brand} ${v.type} (${v.color})</option>
+                        `).join('')}
+                    </select>
+                </div>
+                <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 8px; margin-top: 1rem;">
+                    <p style="margin: 0.5rem 0;"><strong>Parking Lot:</strong> ${selectedLot.name}</p>
+                    <p style="margin: 0.5rem 0;"><strong>Location:</strong> ${selectedLot.location}</p>
+                    <p style="margin: 0.5rem 0;"><strong>Spot Number:</strong> ${selectedSpot.spotNumber}</p>
+                    <p style="margin: 0.5rem 0;"><strong>Floor:</strong> ${selectedSpot.floor}</p>
+                    <p style="margin: 0.5rem 0;"><strong>Type:</strong> ${selectedSpot.type}</p>
+                    <p style="margin: 0.5rem 0;"><strong>Rate:</strong> ₹${selectedLot.rate}/hour</p>
+                </div>
+            `;
+
+            document.getElementById('spotModal').style.display = 'none';
+            document.getElementById('confirmModal').style.display = 'block';
+        }
+
+        function confirmBooking() {
+            const vehicle = document.getElementById('selectedVehicle').value;
+
+            const bookingData = {
+                userId: currentUser.id,
+                vehicle: vehicle,
+                lotId: selectedLot.id,
+                spotId: selectedSpot.id
+            };
+
+            const result = window.ParkEase.createBooking(bookingData);
+
+            if (result.success) {
+                alert('Booking confirmed successfully! Your booking ID is: ' + result.bookingId);
+                window.location.href = 'user-bookings.html';
+            } else {
+                alert(result.message);
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('spotModal').style.display = 'none';
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').style.display = 'none';
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                window.ParkEase.logout();
+            }
+        }
+
+        loadParkingLots();
+    </script>
+</body>
+</html>
